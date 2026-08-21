@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Caminhões - Multi Operações</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/uuid@8.3.2/dist/umd/uuid.min.js"></script>
+  <style>
+    /* Estilos Gerais */
+    .scroll-container { max-height: 70vh; overflow-y: auto; padding-right: 8px; }
+    .scroll-container::-webkit-scrollbar { width: 8px; }
+    .scroll-container::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+    .dark .scroll-container::-webkit-scrollbar-track { background: #2d3748; }
+    .scroll-container::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+    .scroll-container::-webkit-scrollbar-thumb:hover { background: #555; }
+
+    .loading-spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid rgba(255,255,255,.3); border-radius: 50%; border-top-color: #fff; animation: spin 1s ease-in-out infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .form-section { background: linear-gradient(135deg, #fff9db 0%, #fff3bf 100%); border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+    .dark .form-section { background: #1f2937; border: 1px solid #374151; }
+    .form-label { color: #334155; font-weight: 500; padding-top: 0.5rem; }
+    .form-input { transition: all 0.2s ease; border: 1px solid #e2e8f0; }
+    .form-input:focus { border-color: #4d7c0f; box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.2); outline: none; }
+    
+    .input-loading { background-image: url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23ca8a04" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M21 12a9 9 0 1 1-6.219-8.56" /%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 10px center; background-size: 20px; animation: spin 1s linear infinite; }
+
+    .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-tpt { background-color: #dbeafe; color: #1e40af; }
+    .badge-tcc { background-color: #fce7f3; color: #9d174d; }
+    .badge-tfe { background-color: #dcfce7; color: #166534; }
+    .badge-restaurante { background-color: #ffedd5; color: #c2410c; }
+
+    .highlight { background-color: #fef08a; padding: 0 2px; border-radius: 2px; color: #000; }
+    .dark .highlight { background-color: #ca8a04; color: #fff; }
+    
+    .nf-tag { display: inline-flex; align-items: center; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; font-weight: 500; margin-right: 0.5rem; margin-bottom: 0.5rem; }
+    .nf-tag button { margin-left: 0.5rem; opacity: 0.7; transition: opacity 0.2s; }
+    .nf-tag button:hover { opacity: 1; color: #ef4444; }
+
+    .chip-combined { display: inline-flex; align-items: center; background-color: #f3f4f6; color: #374151; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.80rem; font-weight: 600; margin-right: 0.4rem; margin-bottom: 0.4rem; border: 1px solid #e5e7eb; max-width: 100%; }
+    .dark .chip-combined { background-color: #374151; color: #f3f4f6; border-color: #4b5563; }
+    .chip-combined i { margin-right: 6px; opacity: 0.7; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+    .form-row-textarea { align-items: flex-start; }
+    .form-row-buttons { grid-template-columns: 1fr; margin-top: 1.5rem; }
+    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; gap: 0.5rem; } }
+    
+    @keyframes flash { 0%, 100% { background-color: initial; } 50% { background-color: #fee2e2; } }
+    .dark @keyframes flash { 0%, 100% { background-color: initial; } 50% { background-color: #450a0a; } }
+    .flash-warning { animation: flash 0.7s infinite; }
+
+    @keyframes flash-yellow-card { 
+      0%, 100% { background-color: #fef08a; border-color: #eab308; box-shadow: 0 0 5px #eab308; } 
+      50% { background-color: #fce7f3; border-color: #ca8a04; box-shadow: 0 0 15px #ca8a04; } 
+    }
+    .dark @keyframes flash-yellow-card { 
+      0%, 100% { background-color: #422006; border-color: #a16207; box-shadow: 0 0 5px #a16207; } 
+      50% { background-color: #713f12; border-color: #ca8a04; box-shadow: 0 0 15px #ca8a04; } 
+    }
+    .card-reprovado { 
+        animation: flash-yellow-card 1.2s infinite ease-in-out !important; 
+        border-width: 2px !important; 
+        border-style: solid !important;
+        border-color: #ca8a04 !important;
+        background-color: #fef9c3 !important;
+    }
+    
+    @keyframes glow { 0%, 100% { box-shadow: 0 0 3px #fde047, 0 0 6px #fde047; } 50% { box-shadow: 0 0 10px #facc15, 0 0 15px #facc15; } }
+    .glow-warning { animation: glow 1.5s infinite ease-in-out; border-color: #facc15; }
+    .dark .glow-warning { border-color: #fde047; }
+
+    .overtime-warning-card { border: 2px solid #ef4444; background-color: #fee2e2; animation: flash 1s infinite; }
+    .dark .overtime-warning-card { background-color: #450a0a; border-color: #f87171; }
+    
+    @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+    .btn-pulse-red { animation: pulse-red 2s infinite; }
+    
+    .expandable-content { display: none; margin-top: 10px; border-top: 1px dashed #ccc; padding-top: 10px; }
+    .expanded .expandable-content { display: block; animation: sweep .3s ease-in-out; }
+    @keyframes sweep { 0% {opacity: 0; margin-top: -10px} 100% {opacity: 1; margin-top: 10px} }
+    .toggle-btn { cursor: pointer; color: #ca8a04; font-size: 0.85rem; font-weight: bold; text-decoration: underline; margin-top: 5px; display: inline-block; }
+    .toggle-btn:hover { color: #a16207; }
+
+    .operation-block { background-color: rgba(255,255,255,0.5); padding: 15px; border-radius: 8px; border: 1px dashed #ca8a04; margin-bottom: 15px; position: relative; }
+    .dark .operation-block { background-color: rgba(0,0,0,0.2); border-color: #4b5563; }
+    .operation-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .btn-remove-op { color: #ef4444; cursor: pointer; font-size: 0.9rem; }
+    .btn-remove-op:hover { color: #b91c1c; }
+
+    .alert { position: fixed; top: 1rem; right: 1rem; z-index: 50; }
+    
+    .photo-preview { position: relative; aspect-ratio: 1; border-radius: 0.5rem; overflow: hidden; border: 2px solid #e5e7eb; }
+    .photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .remove-photo { position: absolute; top: 0.25rem; right: 0.25rem; background: rgba(239, 68, 68, 0.9); color: white; border-radius: 50%; width: 1.5rem; height: 1.5rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  </style>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+    
+    // =================================================================
+    // VARIÁVEIS DE AMBIENTE EXTERNO (URLs publicadas do Google Apps Script)
+    // Configure estas URLs no seu repositório/instalação
+    // =================================================================
+    const URL_WEBAPP_HISTORICO = "#COLOQUE_URL_DO_WEBAPP_HISTORICO_AQUI";
+    const URL_WEBAPP_REPORTAR = "#COLOQUE_URL_DO_WEBAPP_REPORTAR_AQUI";
+  </script>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors duration-300">
+  <div class="container mx-auto px-4 py-8 relative">
+    <header class="text-center mb-8">
+      <div class="flex items-center justify-center mb-4">
+        <i class="fas fa-truck text-5xl text-yellow-600 mr-4"></i>
+        <div>
+          <h1 class="text-4xl font-bold text-gray-800 dark:text-gray-100">Controle de Caminhões</h1>
+          <p class="text-gray-600 dark:text-gray-400">Sistema de gerenciamento de entrada e saída</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- BOTÃO DARK MODE -->
+    <div class="absolute top-4 right-4 z-50 flex items-center gap-4">
+      <button onclick="abrirModalFeedback()" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white focus:outline-none focus:ring-4 focus:ring-indigo-300 rounded-xl text-lg px-6 py-3 shadow-xl transition-transform transform hover:scale-105 flex items-center justify-center font-bold" title="Reportar Problema ou Sugestão">
+        <i class="fas fa-comment-dots text-2xl mr-2"></i> Feedback
+      </button>
+      
+      <button id="theme-toggle" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 bg-white dark:bg-gray-800 shadow-md border border-gray-200 dark:border-gray-700 transition-all h-fit">
+          <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+          <svg id="theme-toggle-light-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.707.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 5.05A1 1 0 003.636 6.464l.707.707a1 1 0 001.414-1.414l-.707-.707zM3 11a1 1 0 100 2h1a1 1 0 100-2H3zm3.146 5.854a1 1 0 010-1.414l.707-.707a1 1 0 01-1.414 0zm.707-12.728A1 1 0 005.05 3.636l.707.707a1 1 0 001.414-1.414l-.707-.707z"></path></svg>
+      </button>
+    </div>
+
+    <div class="grid gap-8 md:grid-cols-2">
+      <!-- COLUNA FORMULÁRIO -->
+      <div class="form-section p-6">
+        <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-gray-100 flex items-center">
+          <i class="fas fa-truck-loading text-yellow-600 mr-2"></i> 
+          <span id="tituloFormulario">Registrar Novo Caminhão</span>
+          <span class="text-xs bg-green-200 text-green-800 font-semibold px-2 py-1 rounded-full ml-auto">Multi-Op</span>
+        </h2>
+        
+        <form id="formCaminhao" onsubmit="lidarComEnvio(event)" class="space-y-4" autocomplete="off">
+          <input type="hidden" id="edit_id" name="edit_id" value="">
+          <input type="hidden" id="edit_status" name="edit_status" value="">
+
+          <!-- DADOS DO MOTORISTA/VEÍCULO -->
+          <div class="p-4 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 mb-4">
+              <h3 class="text-lg font-bold text-gray-700 dark:text-gray-200 mb-3 border-b pb-2">Dados do Veículo</h3>
+              
+              <div class="form-row">
+                <label for="motorista" class="form-label dark:text-gray-300">Nome do Motorista *</label>
+                <div class="relative">
+                  <input type="text" id="motorista" name="motorista" required class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" oninput="this.value = this.value.replace(/[^a-zA-ZÀ-ÿ\s]/g, '').toUpperCase()" onkeyup="buscarMotoristas(this.value)">
+                  <div id="autocomplete-list" class="absolute z-10 w-full bg-white border border-gray-300 rounded-md mt-1 hidden shadow-lg dark:bg-gray-700 dark:border-gray-600" style="max-height: 200px; overflow-y: auto;"></div>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <label for="cnh" class="form-label dark:text-gray-300">Nº CNH *</label>
+                <input type="text" id="cnh" name="cnh" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" maxlength="11" oninput="this.value = this.value.replace(/\D/g, '')">
+              </div>
+
+              <div class="form-row">
+                <label for="validade" class="form-label dark:text-gray-300">Validade CNH *</label>
+                <input type="text" id="validade" name="validade" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" placeholder="DD/MM/AAAA" oninput="formatarData(this)">
+              </div>
+
+              <div class="form-row">
+                <label for="celular" class="form-label dark:text-gray-300">Celular *</label>
+                <input type="text" id="celular" name="celular" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" placeholder="(XX) XXXXX-XXXX" oninput="formatarCelular(this)">
+              </div>
+
+              <div class="form-row">
+                  <label for="tipo_veiculo" class="form-label dark:text-gray-300">Tipo de Veículo *</label>
+                  <select id="tipo_veiculo" name="tipo_veiculo" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" onchange="alterarTipoVeiculo(this.value)">
+                    <option value="TRUCK">Truck</option>
+                    <option value="CARRETA">Carreta</option>
+                    <option value="BITREM">Bitrem</option>
+                    <option value="CARRO">Carro</option>
+                  </select>
+              </div>
+
+              <div class="form-row">
+                  <label for="cavalo" class="form-label dark:text-gray-300"><span id="label_placa_principal">Placa</span> *</label>
+                  <input type="text" id="cavalo" name="cavalo" required class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" placeholder="Placa do veículo" oninput="formatarPlaca(this)">
+              </div>
+      
+              <!-- Campo Placas das Carretas / Bitrem -->
+              <div class="form-row hidden" id="row_carreta">
+                  <label for="carreta" class="form-label dark:text-gray-300"><span id="label_placa_carreta">Placa Carreta *</span></label>
+                  <div class="flex gap-2">
+                    <input type="text" id="carreta" name="carreta" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" placeholder="Carreta 1" oninput="formatarPlaca(this)">
+                    <input type="text" id="carreta2" name="carreta2" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white hidden" placeholder="Carreta 2 (Bitrem)" oninput="formatarPlaca(this)">
+                  </div>
+              </div>
+
+              <div class="form-row">
+                  <label for="modelo" class="form-label dark:text-gray-300">Modelo *</label>
+                  <input type="text" id="modelo" name="modelo" required class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" oninput="this.value = this.value.toUpperCase()">
+              </div>
+
+              <div class="form-row">
+                  <label for="ano" class="form-label dark:text-gray-300">Ano *</label>
+                  <input type="text" id="ano" name="ano" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" maxlength="4" oninput="this.value = this.value.replace(/\D/g, '')">
+              </div>
+
+              <div class="form-row">
+                  <label for="transportadora" class="form-label dark:text-gray-300">Transportadora *</label>
+                  <input type="text" id="transportadora" name="transportadora" required class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" oninput="this.value = this.value.toUpperCase()">
+              </div>
+          </div>
+
+          <!-- ÁREA DINÂMICA DE OPERAÇÕES -->
+          <div id="operacoes-container">
+            <!-- Blocos de operação inseridos via JS -->
+          </div>
+
+          <button type="button" onclick="adicionarOperacao()" class="w-full bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200 py-2 px-4 rounded-md border-2 border-dashed border-blue-300 dark:border-blue-700 flex items-center justify-center font-bold mb-4">
+              <i class="fas fa-plus-circle mr-2"></i> Adicionar Outra Operação
+          </button>
+
+          <!-- DADOS GERAIS FINAIS -->
+          <div class="form-row form-row-textarea">
+            <label for="observacoes" class="form-label dark:text-gray-300">Observações</label>
+            <textarea id="observacoes" name="observacoes" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" rows="2" oninput="this.value = this.value.toUpperCase()"></textarea>
+          </div>
+          
+          <div class="form-row">
+            <label for="pager_entregue" class="form-label dark:text-gray-300">Entregou o Pager? *</label>
+            <select id="pager_entregue" name="pager_entregue" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" onchange="togglePagerNumero(this.value)">
+              <option value="NÃO" selected>Não</option>
+              <option value="SIM">Sim</option>
+            </select>
+          </div>
+          <div class="form-row hidden" id="row_pager_numero">
+            <label for="pager_numero" class="form-label dark:text-gray-300">Número do Pager</label>
+            <input type="text" id="pager_numero" name="pager_numero" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" oninput="this.value = this.value.replace(/\D/g, '')">
+          </div>
+
+          <div class="form-row form-row-buttons">
+            <div class="flex space-x-4">
+              <button type="button" id="btnCancelarEdicao" onclick="cancelarEdicao()" class="w-full bg-red-500 hover:bg-red-600 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center hidden">
+                <i class="fas fa-times mr-2"></i> <span>Cancelar</span>
+              </button>
+
+              <button type="submit" id="btnRegistrar" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center">
+                <i class="fas fa-check-circle mr-2"></i> <span id="btnText">Registrar Caminhão</span>
+              </button>
+
+              <button type="button" onclick="limparFormulario()" class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center">
+                <i class="fas fa-broom mr-2"></i> <span>Limpar</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- COLUNA LISTAGEM -->
+      <div>
+        <div class="flex gap-2 mb-2">
+            <button onclick="definirAbaAtiva('aguardando')" id="abaAguardando" class="flex-1 py-2 px-4 rounded-md bg-yellow-600 text-white flex justify-center items-center gap-2 transition-colors">
+              <i class="fas fa-clock"></i> Aguardando <span id="contadorBtnAguardando" class="bg-white/30 text-white text-xs font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+            <button onclick="definirAbaAtiva('presentes')" id="abaPresentes" class="flex-1 py-2 px-4 rounded-md bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300 flex justify-center items-center gap-2 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
+              <i class="fas fa-truck"></i> Empresa <span id="contadorBtnPresentes" class="bg-gray-300 dark:bg-gray-600 text-gray-800 dark:text-gray-200 text-xs font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+            <!-- NOVA ABA: Saídas Recentes -->
+            <button onclick="definirAbaAtiva('saidasRecentes')" id="abaSaidasRecentes" class="flex-1 py-2 px-4 rounded-md bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300 flex justify-center items-center gap-2 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
+              <i class="fas fa-history"></i> Saídas (10min) <span id="contadorBtnSaidasRecentes" class="bg-gray-300 dark:bg-gray-600 text-gray-800 dark:text-gray-200 text-xs font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+            <!-- LINK DINÂMICO PARA O HISTÓRICO -->
+            <a href="#" target="_blank" id="abaHistorico" class="flex-1 py-2 px-4 rounded-md bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300 flex justify-center items-center gap-2 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
+              <i class="fas fa-search"></i> Histórico
+            </a>
+        </div>
+        <div id="last-update-info" class="text-sm text-center text-gray-500 dark:text-gray-400 mb-4">Carregando dados...</div>
+
+        <div id="listaAguardando" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md scroll-container">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
+                <span><i class="fas fa-clock text-yellow-600 mr-2"></i> Aguardando</span>
+                <span id="contadorAguardando" class="ml-2 text-sm bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full"></span>
+            </h2>
+          </div>
+          <div class="mb-4">
+              <input type="text" id="pesquisaAguardando" placeholder="Pesquisar..." class="form-input w-full uppercase dark:bg-gray-700 dark:border-gray-600 dark:text-white" oninput="this.value = this.value.toUpperCase(); renderizarCaminhoes()">
+          </div>
+          <div class="space-y-4" id="containerAguardando"></div>
+        </div>
+
+        <div id="listaPresentes" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md scroll-container" style="display: none;">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-gray-100 flex items-center justify-between">
+            <span><i class="fas fa-truck text-yellow-600 mr-2"></i> Dentro da Empresa</span>
+            <span id="contadorPresentes" class="ml-2 text-sm bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full"></span>
+          </h2>
+          <div class="mb-4">
+            <input type="text" id="pesquisaPresentes" placeholder="Pesquisar..." class="form-input w-full uppercase dark:bg-gray-700 dark:border-gray-600 dark:text-white" oninput="this.value = this.value.toUpperCase(); renderizarCaminhoes()">
+          </div>
+          <div class="space-y-4" id="containerPresentes"></div>
+        </div>
+
+        <!-- NOVO CONTAINER: Saídas Recentes -->
+        <div id="listaSaidasRecentes" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md scroll-container" style="display: none;">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-gray-100 flex items-center justify-between">
+            <span><i class="fas fa-history text-indigo-600 mr-2"></i> Saídas Recentes (Últimos 10 min)</span>
+            <span id="contadorSaidasRecentes" class="ml-2 text-sm bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full"></span>
+          </h2>
+          <div class="mb-4">
+            <input type="text" id="pesquisaSaidasRecentes" placeholder="Pesquisar..." class="form-input w-full uppercase dark:bg-gray-700 dark:border-gray-600 dark:text-white" oninput="this.value = this.value.toUpperCase(); renderizarCaminhoes()">
+          </div>
+          <div class="space-y-4" id="containerSaidasRecentes"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAIS -->
+  <!-- MODAL RESPONSÁVEL ENTRADA -->
+  <div id="modalResponsavel" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
+      <h3 class="text-xl font-bold mb-4 flex items-center dark:text-gray-100"><i class="fas fa-user-check text-yellow-600 mr-2"></i> Informar Responsável</h3>
+      <p id="modalResponsavelTexto" class="mb-4 text-gray-700 dark:text-gray-300">Para registrar a entrada, por favor, informe o nome do responsável.</p>
+      
+      <div id="divSelecaoOperacao" class="hidden mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded border border-blue-200 dark:border-blue-800">
+          <label class="form-label block dark:text-gray-300 mb-2 font-bold text-blue-800 dark:text-blue-300">Qual operação iniciar agora?</label>
+          <select id="selectOperacaoInicial" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white text-sm">
+          </select>
+          <p class="text-xs text-gray-500 mt-1">* As outras operações ficarão na fila.</p>
+      </div>
+
+      <div>
+        <label for="inputResponsavel" class="form-label block dark:text-gray-300">Nome do Responsável *</label>
+        <input type="text" id="inputResponsavel" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:border-gray-600 dark:text-white" oninput="this.value = this.value.toUpperCase()">
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="fecharModalResponsavel()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 dark:text-gray-200 rounded-md">Cancelar</button>
+        <button id="btnConfirmarResponsavel" onclick="processarEntrada()" class="px-4 py-2 bg-yellow-600 text-white rounded-md flex items-center justify-center">
+          <i class="fas fa-check mr-2"></i> <span id="btnResponsavelText">Confirmar Entrada</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR SAIDA / TRANSIÇÃO -->
+  <div id="modalConfirmarSaida" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
+      <h3 class="text-xl font-bold mb-4 flex items-center dark:text-gray-100" id="tituloModalSaida">
+          <i class="fas fa-sign-out-alt text-yellow-600 mr-2"></i> Confirmar Saída
+      </h3>
+      <p id="modalConfirmarSaidaTexto" class="mb-4 text-gray-700 dark:text-gray-300">Confirma a saída?</p>
+      
+      <div id="divResponsavelTransicao" class="hidden mb-4">
+         <label class="form-label dark:text-gray-300">Responsável pela liberação desta etapa:</label>
+         <input type="text" id="respTransicao" class="form-input w-full uppercase dark:bg-gray-700 dark:text-white">
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="fecharModalConfirmacaoSaida()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 dark:text-gray-200 rounded-md">Cancelar</button>
+        <button id="btnConfirmarSaida" onclick="confirmarSaidaOuTransicao()" class="px-4 py-2 bg-yellow-600 text-white rounded-md flex items-center justify-center">
+          <i class="fas fa-check mr-2"></i> <span id="btnSaidaText">Confirmar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DISPENSA -->
+  <div id="modalConfirmarDispensa" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full border-2 border-red-200">
+      <h3 class="text-xl font-bold mb-4 flex items-center dark:text-gray-100 text-red-600"><i class="fas fa-ban mr-2"></i> Dispensar</h3>
+      <div class="mb-3">
+        <label class="form-label block dark:text-gray-300">Liberado Por *</label>
+        <input type="text" id="inputDispensaResponsavel" class="form-input w-full uppercase dark:bg-gray-700 dark:text-white">
+      </div>
+      <div class="mb-4">
+        <label class="form-label block dark:text-gray-300">Motivo *</label>
+        <input type="text" id="inputDispensaMotivo" class="form-input w-full uppercase dark:bg-gray-700 dark:text-white">
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="fecharModalConfirmacaoDispensa()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 rounded-md">Cancelar</button>
+        <button id="btnConfirmarDispensa" onclick="confirmarDispensa()" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ASSOCIAR FORNECEDOR -->
+  <div id="modalAssociarFornecedor" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-30">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
+      <h3 class="text-xl font-bold mb-4 text-yellow-600 flex items-center"><i class="fas fa-exclamation-circle mr-2"></i> Fornecedor Desconhecido</h3>
+      <p class="mb-2 text-sm text-gray-600 dark:text-gray-400">Nota / CNPJ: <strong id="cnpjAssociacaoDisplay"></strong></p>
+      <div>
+        <label class="form-label block dark:text-gray-300">Nome do Fornecedor *</label>
+        <input type="text" id="inputNomeFornecedorManual" class="form-input w-full uppercase dark:bg-gray-700 dark:text-white" onkeydown="if(event.key === 'Enter') salvarAssociacaoFornecedor()">
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="fecharModalAssociacao()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 rounded-md">Cancelar</button>
+        <button onclick="salvarAssociacaoFornecedor()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">Associar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE REPORTAR IRREGULARIDADE -->
+  <div id="modalReportar" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-40 overflow-y-auto">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-2xl w-full m-4">
+      <div class="flex justify-between items-center mb-4 border-b pb-2 dark:border-gray-700">
+        <h3 class="text-xl font-bold flex items-center dark:text-gray-100 text-red-600">
+          <i class="fas fa-exclamation-triangle mr-2"></i> Reportar Irregularidade
+        </h3>
+        <button onclick="fecharModalReportar()" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-xl">&times;</button>
+      </div>
+      
+      <form id="formRelatorio" onsubmit="enviarRelatorio(event)">
+        <input type="hidden" id="report_id_caminhao" name="report_id_caminhao">
+        
+        <!-- Grid de Inputs (ReadOnly para identificação) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 bg-gray-50 dark:bg-gray-700 p-3 rounded">
+           <div>
+             <label class="text-xs font-bold text-gray-500 dark:text-gray-400">Motorista</label>
+             <input type="text" id="report_motorista" name="motorista" class="w-full bg-transparent border-none p-0 font-semibold dark:text-white" readonly>
+           </div>
+           <div>
+             <label class="text-xs font-bold text-gray-500 dark:text-gray-400">Transportadora</label>
+             <input type="text" id="report_transportadora" name="transportadora" class="w-full bg-transparent border-none p-0 font-semibold dark:text-white" readonly>
+           </div>
+           <div>
+             <label class="text-xs font-bold text-gray-500 dark:text-gray-400">Placa</label>
+             <input type="text" id="report_placa" name="placa" class="w-full bg-transparent border-none p-0 font-semibold dark:text-white" readonly>
+           </div>
+           <div>
+             <label class="text-xs font-bold text-gray-500 dark:text-gray-400">Operação</label>
+             <input type="text" id="report_operacao" name="operacao" class="w-full bg-transparent border-none p-0 font-semibold dark:text-white" readonly>
+           </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+               <label class="form-label dark:text-gray-300">Destino/Fornecedor *</label>
+               <input type="text" id="report_destino" name="destino" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:text-white" required>
+            </div>
+            <div>
+               <label class="form-label dark:text-gray-300">Responsável Notificado *</label>
+               <input type="text" id="report_responsavel" name="responsavel" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:text-white" required>
+            </div>
+        </div>
+
+        <!-- Checkboxes de Não Conformidade -->
+        <div class="mb-4 bg-red-50 dark:bg-red-900/20 p-4 rounded border border-red-200 dark:border-red-800">
+            <h4 class="font-bold text-red-700 dark:text-red-300 mb-2 text-sm uppercase">Não Conformidades Identificadas</h4>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="fumaca" class="rounded text-red-600"><span>Teste de fumaça</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="faixa" class="rounded text-red-600"><span>Sem Faixa Refletiva</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="vazamento" class="rounded text-red-600"><span>Vazamento</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="buzina" class="rounded text-red-600"><span>Sem buzina</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="pneus" class="rounded text-red-600"><span>Pneus</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="luzes" class="rounded text-red-600"><span>Luzes</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="condicoes" class="rounded text-red-600"><span>Más condições</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="calcos" class="rounded text-red-600"><span>Sem calços</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="sirene" class="rounded text-red-600"><span>Sem Sirene de ré</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="epis" class="rounded text-red-600"><span>Sem EPIs</span></label>
+                <label class="flex items-center space-x-2 cursor-pointer dark:text-gray-300"><input type="checkbox" name="ordem_coleta" class="rounded text-red-600"><span>Sem ordem de coleta</span></label>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label dark:text-gray-300">Desfecho da Inspeção *</label>
+            <select id="report_desfecho" name="desfecho" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white" required onchange="toggleLiberadoPor(this.value)">
+                <option value="">Selecione...</option>
+                <option value="Liberado">Liberado com Ressalva</option>
+                <option value="Não Liberado">Não Liberado (Bloqueado)</option>
+            </select>
+        </div>
+
+        <div id="div_liberado_por" class="mb-4 hidden">
+            <label class="form-label dark:text-gray-300">Liberado por *</label>
+            <input type="text" id="report_liberado_por" name="liberadoPor" class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:text-white">
+        </div>
+
+        <!-- Upload de Fotos -->
+        <div class="mb-6">
+            <label class="form-label dark:text-gray-300 block mb-2">Fotos da Evidência</label>
+            <input type="file" id="photoInput" accept="image/*" multiple class="hidden" onchange="handlePhotoSelect(event)">
+            <button type="button" onclick="document.getElementById('photoInput').click()" class="bg-blue-100 text-blue-700 hover:bg-blue-200 px-4 py-2 rounded-md text-sm font-semibold flex items-center">
+                <i class="fas fa-camera mr-2"></i> Adicionar Fotos
+            </button>
+            <div id="photoPreviewGrid" class="grid grid-cols-4 gap-2 mt-2"></div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <button type="button" onclick="fecharModalReportar()" class="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">Cancelar</button>
+            <button type="submit" id="btnEnviarRelatorio" class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 flex items-center">
+                <i class="fas fa-paper-plane mr-2"></i> <span>Enviar Relatório</span>
+            </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL VOLTAR AGUARDANDO -->
+  <div id="modalVoltarAguardando" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full border-2 border-indigo-200">
+      <h3 class="text-xl font-bold mb-4 flex items-center dark:text-gray-100 text-indigo-600">
+        <i class="fas fa-undo mr-2"></i> Voltar para Aguardando
+      </h3>
+      <p class="mb-4 text-gray-700 dark:text-gray-300">Tem certeza que deseja retornar este veículo para o status "Aguardando"?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="fecharModalVoltarAguardando()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 dark:text-gray-200 rounded-md">Cancelar</button>
+        <button id="btnConfirmarVoltar" onclick="confirmarVoltarAguardando()" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 flex items-center justify-center">
+          <i class="fas fa-check mr-2"></i> Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FEEDBACK / SUGESTÕES -->
+  <div id="modalFeedback" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full border-2 border-indigo-200">
+      <h3 class="text-xl font-bold mb-4 flex items-center dark:text-gray-100 text-indigo-600"><i class="fas fa-bullhorn mr-2"></i> Enviar Sugestão ou Problema</h3>
+      <form id="formFeedback" onsubmit="enviarFeedback(event)">
+        <div class="mb-4">
+          <label class="form-label block dark:text-gray-300">Tipo da Mensagem *</label>
+          <select id="feedbackTipo" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white" required>
+            <option value="Ideia / Sugestão">Ideia / Sugestão</option>
+            <option value="Reporte de Problema / Erro">Reportar Erro / Problema</option>
+            <option value="Dúvida">Dúvida</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label class="form-label block dark:text-gray-300">Sua Mensagem *</label>
+          <textarea id="feedbackMensagem" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white" rows="4" required placeholder="Descreva aqui sua sugestão ou o problema encontrado..."></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="fecharModalFeedback()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 dark:text-gray-200 rounded-md">Cancelar</button>
+          <button type="submit" id="btnEnviarFeedback" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 flex items-center justify-center">
+            <i class="fas fa-paper-plane mr-2"></i> Enviar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Inicialização dinâmica dos links dos botões com as variáveis do topo do arquivo
+    document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById('abaHistorico').href = URL_WEBAPP_HISTORICO;
+    });
+
+    let caminhoesAguardando = [];
+    let caminhoesPresentes = [];
+    let caminhoesSaidasRecentes = []; 
+    let abaAtiva = 'aguardando';
+    let caminhaoParaEntrada = null;
+    let caminhaoParaSaida = null;
+    let modoTransicao = false;
+    let caminhaoParaDispensa = null;
+    let caminhaoParaVoltar = null;
+    let isSubmitting = false;
+    let motoristasSugeridos = [];
+    let reportPhotos = []; 
+    
+    // Armazena as notas de cada bloco (para Descarga)
+    let notasFiscaisPorBloco = {}; 
+    // Armazena múltiplos fornecedores (para Carga)
+    let fornecedoresCargaPorBloco = {};
+    
+    let contadorOperacoes = 0;
+    let notaEmAssociacao = { indexBloco: null, numeroNota: null, cnpj: null };
+    let expandedCards = new Set();
+
+    // --- GERENCIAMENTO DE OPERAÇÕES DINÂMICAS ---
+    function adicionarOperacao(dadosPreenchidos = null) {
+        const container = document.getElementById('operacoes-container');
+        const index = contadorOperacoes++;
+        
+        const div = document.createElement('div');
+        div.className = 'operation-block';
+        div.id = `op-block-${index}`;
+        div.dataset.index = index;
+
+        div.innerHTML = `
+            <div class="operation-header">
+                <h4 class="font-bold text-gray-700 dark:text-gray-200">Operação ${index + 1}</h4>
+                ${index > 0 ? `<span class="btn-remove-op" onclick="removerOperacao(${index})"><i class="fas fa-trash"></i> Remover</span>` : ''}
+            </div>
+
+            <div class="form-row">
+                <label class="form-label dark:text-gray-300">Operação *</label>
+                <select name="operacao_${index}" id="operacao_${index}" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white" onchange="verificarOperacaoBloco(${index}, this.value)">
+                    <option value="">Selecione...</option>
+                    <option value="CARGA">Carga</option>
+                    <option value="DESCARGA">Descarga</option>
+                    <option value="AMBOS">Carga e Descarga</option>
+                </select>
+            </div>
+
+            <div class="form-row" style="grid-template-columns: 1fr 2fr;" id="container_sem_nota_${index}">
+                <label class="form-label dark:text-gray-300">Sem Nota?</label>
+                <div class="flex items-center">
+                    <input type="checkbox" id="sem_nota_${index}" class="w-5 h-5 text-yellow-600 rounded focus:ring-yellow-500 dark:bg-gray-700" onchange="toggleSemNotaBloco(${index}, this.checked)">
+                    <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">Marque se não houver nota</span>
+                </div>
+            </div>
+
+            <div class="form-row form-row-textarea" id="container_nf_input_${index}">
+                <label class="form-label dark:text-gray-300 flex flex-col">
+                    <span>Notas Fiscais *</span>
+                    <span class="text-xs text-gray-500 font-normal">Bipe ou digite + Enter</span>
+                </label>
+                <div class="w-full">
+                    <input type="text" id="leitor_nota_${index}" 
+                           class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:text-white font-mono text-sm mb-2" 
+                           placeholder="Bipe aqui..." 
+                           oninput="this.value = this.value.toUpperCase(); processarLeituraNotaBloco(${index}, this)"
+                           onkeydown="if(event.key === 'Enter') { event.preventDefault(); processarLeituraManualBloco(${index}, this); }">
+                    
+                    <div id="container_notas_chips_${index}" class="flex flex-wrap gap-2 min-h-[2rem]"></div>
+                    <input type="hidden" id="nota_fiscal_final_${index}" name="nota_fiscal_${index}">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <label class="form-label dark:text-gray-300">Fornecedor(es) *</label>
+                <div class="relative w-full">
+                    <!-- Input final (readonly quando carga, ou livre na descarga) -->
+                    <input type="text" id="fornecedor_${index}" name="fornecedor_${index}" 
+                           class="form-input w-full px-3 py-2 rounded-md uppercase dark:bg-gray-700 dark:text-white bg-gray-50" 
+                           oninput="this.value = this.value.toUpperCase()">
+                    
+                    <!-- Painel Multi-Fornecedores (Usado na Carga) -->
+                    <div id="wrapper_select_forn_${index}" class="hidden flex flex-col gap-2">
+                        <select id="fornecedor_select_${index}" class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white" onchange="if(this.value) { adicionarFornecedorCarga(${index}, this.value); this.value=''; }">
+                            <option value="">Carregando...</option>
+                        </select>
+                        <div id="container_fornecedores_chips_${index}" class="flex flex-wrap gap-2 mt-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-row" id="container_ordem_coleta_${index}">
+                <label class="form-label dark:text-gray-300">Ordem de Coleta *</label>
+                <select id="ordem_coleta_${index}" name="ordem_coleta_${index}" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white">
+                    <option value="">Selecione...</option>
+                    <option value="SIM">Sim</option>
+                    <option value="NÃO">Não</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <label class="form-label dark:text-gray-300">Setor *</label>
+                <select id="setor_${index}" name="setor_${index}" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white">
+                    <option value="">Selecione...</option>
+                    <option value="ALMOXARIFADO">Almoxarifado</option>
+                    <option value="CENTRAL DE RESÍDUOS">Central de Resíduos</option>
+                    <option value="EXPEDIÇÃO">Expedição</option>
+                    <option value="GPC">GPC</option>
+                    <option value="MANUTENÇÃO">Manutenção</option>
+                    <option value="RECEBIMENTO">Recebimento</option>
+                    <option value="RESTAURANTE">Restaurante</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <label class="form-label dark:text-gray-300">Divisão *</label>
+                <select id="divisao_${index}" name="divisao_${index}" required class="form-input w-full px-3 py-2 rounded-md dark:bg-gray-700 dark:text-white">
+                    <option value="">Selecione...</option>
+                    <option value="TPT">TPT</option>
+                    <option value="TCC">TCC</option>
+                    <option value="TFE">TFE</option>
+                </select>
+            </div>
+        `;
+        
+        container.appendChild(div);
+        
+        notasFiscaisPorBloco[index] = [];
+        fornecedoresCargaPorBloco[index] = [];
+
+        if (dadosPreenchidos) {
+            document.getElementById(`operacao_${index}`).value = dadosPreenchidos.operacao || '';
+            verificarOperacaoBloco(index, dadosPreenchidos.operacao || '');
+
+            if (dadosPreenchidos.nota_fiscal === 'S/N') {
+                document.getElementById(`sem_nota_${index}`).checked = true;
+                // Passa o valor atual para que crie os "chips" da carga
+                toggleSemNotaBloco(index, true, dadosPreenchidos.fornecedor);
+            } else {
+                const nfs = (dadosPreenchidos.nota_fiscal || '').split(' / ');
+                const forns = (dadosPreenchidos.fornecedor || '').split(' / ');
+                nfs.forEach((nf, i) => {
+                    if(nf) notasFiscaisPorBloco[index].push({ numero: nf.trim(), fornecedor: forns[i] ? forns[i].trim() : '' });
+                });
+                renderizarNotasBloco(index);
+            }
+
+            document.getElementById(`ordem_coleta_${index}`).value = dadosPreenchidos.ordem_coleta || '';
+            document.getElementById(`setor_${index}`).value = dadosPreenchidos.setor || '';
+            document.getElementById(`divisao_${index}`).value = dadosPreenchidos.divisao || 'TPT';
+        }
+    }
+
+    function removerOperacao(index) {
+        const div = document.getElementById(`op-block-${index}`);
+        if (div) {
+            div.remove();
+            delete notasFiscaisPorBloco[index];
+            delete fornecedoresCargaPorBloco[index];
+            renumerarOperacoes();
+        }
+    }
+
+    function renumerarOperacoes() {
+        const blocks = document.querySelectorAll('.operation-block');
+        blocks.forEach((block, idx) => {
+            block.querySelector('h4').textContent = `Operação ${idx + 1}`;
+        });
+    }
+
+    function verificarOperacaoBloco(index, operacao) {
+        const semNota = document.getElementById(`sem_nota_${index}`);
+        const contSemNota = document.getElementById(`container_sem_nota_${index}`);
+        const contOrdem = document.getElementById(`container_ordem_coleta_${index}`);
+        const inpOrdem = document.getElementById(`ordem_coleta_${index}`);
+
+        if (operacao === 'CARGA' || operacao === 'AMBOS') {
+            contSemNota.classList.remove('hidden');
+            semNota.checked = true;
+            toggleSemNotaBloco(index, true);
+            contOrdem.classList.remove('hidden');
+            inpOrdem.required = true;
+        } else if (operacao === 'DESCARGA') {
+            contSemNota.classList.add('hidden');
+            semNota.checked = false;
+            toggleSemNotaBloco(index, false);
+            contOrdem.classList.add('hidden');
+            inpOrdem.required = false;
+            inpOrdem.value = '';
+        } else {
+            contSemNota.classList.remove('hidden');
+            semNota.checked = false;
+            toggleSemNotaBloco(index, false);
+            contOrdem.classList.remove('hidden');
+            inpOrdem.required = true;
+        }
+    }
+
+    function toggleSemNotaBloco(index, checked, valorInicial = null) {
+        const contNF = document.getElementById(`container_nf_input_${index}`);
+        const inpForn = document.getElementById(`fornecedor_${index}`);
+        const wrapperFornCarga = document.getElementById(`wrapper_select_forn_${index}`);
+        const hiddenNF = document.getElementById(`nota_fiscal_final_${index}`);
+
+        if (checked) {
+            contNF.classList.add('hidden');
+            inpForn.classList.add('hidden'); // Oculta o input texto original
+            wrapperFornCarga.classList.remove('hidden'); // Mostra área de Multi-Fornecedores
+            
+            hiddenNF.value = 'S/N';
+            notasFiscaisPorBloco[index] = [];
+            renderizarNotasBloco(index);
+            
+            carregarListaFornecedores(index, 'Carga');
+            
+            // Popula os chips baseados no valor (Útil na edição)
+            fornecedoresCargaPorBloco[index] = [];
+            if (valorInicial) {
+                const arr = valorInicial.split(' / ').map(f => f.trim()).filter(f => f);
+                arr.forEach(f => adicionarFornecedorCarga(index, f));
+            } else {
+                renderizarFornecedoresCarga(index); // Deixa em branco
+            }
+        } else {
+            contNF.classList.remove('hidden');
+            inpForn.classList.remove('hidden');
+            wrapperFornCarga.classList.add('hidden');
+            
+            hiddenNF.value = '';
+            fornecedoresCargaPorBloco[index] = [];
+            if(!valorInicial) inpForn.value = '';
+        }
+    }
+
+    // --- LÓGICA MULTI FORNECEDORES (CARGA) ---
+    function adicionarFornecedorCarga(index, nome) {
+        nome = nome.trim().toUpperCase().replace(/\s*\/\s*/g, '/'); // <-- [CORREÇÃO] PREVINE CONFLITO COM DELIMITADOR DE ARRAY
+        if (nome && !fornecedoresCargaPorBloco[index].includes(nome)) {
+            fornecedoresCargaPorBloco[index].push(nome);
+            renderizarFornecedoresCarga(index);
+        } else if (nome) {
+            mostrarNotificacao('Fornecedor já adicionado à lista desta carga.', true);
+        }
+    }
+
+    function removerFornecedorCarga(index, indexForn) {
+        fornecedoresCargaPorBloco[index].splice(indexForn, 1);
+        renderizarFornecedoresCarga(index);
+    }
+
+    function renderizarFornecedoresCarga(index) {
+        const container = document.getElementById(`container_fornecedores_chips_${index}`);
+        const inputFinal = document.getElementById(`fornecedor_${index}`);
+        container.innerHTML = '';
+        
+        const lista = fornecedoresCargaPorBloco[index];
+        inputFinal.value = lista.join(' / '); // Salva a concatenação para envio do form
+
+        lista.forEach((forn, i) => {
+            const tag = document.createElement('span');
+            tag.className = `nf-tag bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200`;
+            tag.innerHTML = `<span class="truncate flex items-center"><i class="fas fa-building mr-1"></i> ${forn}</span>
+                             <button type="button" onclick="removerFornecedorCarga(${index}, ${i})" class="ml-1"><i class="fas fa-times"></i></button>`;
+            container.appendChild(tag);
+        });
+    }
+
+    // --- LÓGICA NOTAS FISCAIS (DESCARGA) ---
+    function processarLeituraNotaBloco(index, input) {
+        const valor = input.value.trim();
+        if (valor.length === 44 && /^\d+$/.test(valor)) {
+            const cnpj = valor.substring(6, 20);
+            const numeroNota = parseInt(valor.substring(25, 34), 10).toString();
+            adicionarNotaBloco(index, numeroNota, cnpj);
+            input.value = '';
+        }
+    }
+
+    function processarLeituraManualBloco(index, input) {
+        const valor = input.value.trim();
+        if (valor.length > 0 && valor.length < 44) {
+             adicionarNotaBloco(index, valor, null);
+             input.value = '';
+        }
+    }
+
+    function adicionarNotaBloco(index, numero, cnpj) {
+        if (notasFiscaisPorBloco[index].some(n => n.numero === numero)) {
+            mostrarNotificacao(`Nota ${numero} já adicionada.`, true);
+            return;
+        }
+        
+        notasFiscaisPorBloco[index].push({ numero: numero, cnpj: cnpj || '', fornecedor: cnpj ? 'Buscando...' : 'Não encontrado' });
+        renderizarNotasBloco(index);
+        
+        if (cnpj) {
+            buscarFornecedorPorCNPJBloco(index, numero, cnpj); 
+        } else {
+            // Nota inserida manualmente! Forçar o usuário a informar o fornecedor.
+            abrirModalAssociacao(index, numero, 'N/A (Nota inserida Manualmente)');
+        }
+    }
+
+    function removerNotaBloco(indexBloco, indexNota) {
+        notasFiscaisPorBloco[indexBloco].splice(indexNota, 1);
+        renderizarNotasBloco(indexBloco);
+    }
+
+    function renderizarNotasBloco(index) {
+        const container = document.getElementById(`container_notas_chips_${index}`);
+        const hiddenInput = document.getElementById(`nota_fiscal_final_${index}`);
+        const inpFornecedor = document.getElementById(`fornecedor_${index}`);
+        const lista = notasFiscaisPorBloco[index];
+
+        if (document.getElementById(`sem_nota_${index}`).checked) return;
+
+        hiddenInput.value = lista.map(n => n.numero).join(' / ');
+        
+        // Preenche o input real de fornecedores (que será salvo no banco)
+        if (lista.length > 0) {
+            inpFornecedor.value = lista.map(n => {
+                let f = (n.fornecedor && n.fornecedor !== 'Buscando...' && n.fornecedor !== 'Não encontrado') ? n.fornecedor : 'NÃO ENCONTRADO';
+                return f.replace(/\s*\/\s*/g, '/'); // <-- [CORREÇÃO] PREVINE CONFLITO COM DELIMITADOR DE ARRAY NO BACKEND
+            }).join(' / ');
+        } else {
+            inpFornecedor.value = '';
+        }
+
+        container.innerHTML = '';
+        lista.forEach((nota, i) => {
+            const tag = document.createElement('span');
+            let cor = 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
+            let cursorClass = '';
+            let onClickAction = '';
+
+            if(nota.fornecedor === 'Buscando...') {
+                cor = 'bg-yellow-100 text-yellow-800 animate-pulse';
+            } else if(nota.fornecedor === 'Não encontrado' || nota.fornecedor === 'DESCONHECIDO' || nota.fornecedor === 'NÃO ENCONTRADO') {
+                cor = 'bg-red-100 text-red-800 border border-red-300';
+                cursorClass = 'cursor-pointer hover:bg-red-200 dark:hover:bg-red-900';
+                onClickAction = `onclick="abrirModalAssociacao(${index}, '${nota.numero}', '${nota.cnpj || 'Nota inserida Manualmente'})" title="Clique aqui para associar o fornecedor"`;
+            }
+
+            tag.className = `nf-tag ${cor}`;
+            const txtForn = (nota.fornecedor && nota.fornecedor !== 'Buscando...') ? ` <span class="text-xs opacity-75 font-bold ml-1">(${nota.fornecedor})</span>` : '';
+            
+            tag.innerHTML = `
+                <span class="truncate flex items-center ${cursorClass}" ${onClickAction}>
+                    <i class="fas fa-receipt mr-1"></i> ${nota.numero}${txtForn}
+                </span>
+                <button type="button" onclick="removerNotaBloco(${index}, ${i})" class="ml-1"><i class="fas fa-times"></i></button>
+            `;
+            container.appendChild(tag);
+        });
+    }
+
+    function buscarFornecedorPorCNPJBloco(indexBloco, numeroNota, cnpj) {
+        google.script.run.withSuccessHandler(nome => {
+            const lista = notasFiscaisPorBloco[indexBloco];
+            const notaObj = lista.find(n => n.numero === numeroNota);
+            
+            if (notaObj) {
+                if(nome) {
+                    notaObj.fornecedor = nome.replace(/\s*\/\s*/g, '/'); // <-- [CORREÇÃO] PROTEÇÃO
+                    renderizarNotasBloco(indexBloco);
+                } else {
+                    abrirModalAssociacao(indexBloco, numeroNota, cnpj);
+                }
+            }
+        }).getFornecedorPorCNPJ(cnpj);
+    }
+
+    function carregarListaFornecedores(index, tipo) {
+        const select = document.getElementById(`fornecedor_select_${index}`);
+        select.innerHTML = '<option value="">Carregando...</option>';
+        google.script.run.withSuccessHandler(lista => {
+            let opts = '<option value="">Selecione um fornecedor na lista...</option>';
+            lista.forEach(f => opts += `<option value="${f}">${f}</option>`);
+            select.innerHTML = opts;
+        }).getListaFornecedores(tipo);
+    }
+
+    // --- FUNÇÕES DE ASSOCIAÇÃO ---
+    function abrirModalAssociacao(indexBloco, numeroNota, cnpj) {
+        notaEmAssociacao = { indexBloco, numeroNota, cnpj };
+        document.getElementById('cnpjAssociacaoDisplay').textContent = cnpj;
+        document.getElementById('inputNomeFornecedorManual').value = '';
+        document.getElementById('modalAssociarFornecedor').classList.remove('hidden');
+        document.getElementById('inputNomeFornecedorManual').focus();
+    }
+    
+    function fecharModalAssociacao() {
+        document.getElementById('modalAssociarFornecedor').classList.add('hidden');
+        if (notaEmAssociacao.indexBloco !== null) {
+            const { indexBloco, numeroNota } = notaEmAssociacao;
+            const notaObj = notasFiscaisPorBloco[indexBloco].find(n => n.numero === numeroNota);
+            
+            if (notaObj && (notaObj.fornecedor === 'Buscando...' || notaObj.fornecedor === 'Não encontrado')) {
+                notaObj.fornecedor = 'Não encontrado';
+                renderizarNotasBloco(indexBloco);
+                mostrarNotificacao('Atenção: A nota ficou sem fornecedor. Clique na nota vermelha para tentar novamente.', true);
+            }
+        }
+        notaEmAssociacao = { indexBloco: null, numeroNota: null, cnpj: null };
+    }
+    
+    function salvarAssociacaoFornecedor() {
+        let nome = document.getElementById('inputNomeFornecedorManual').value.trim().toUpperCase();
+        nome = nome.replace(/\s*\/\s*/g, '/'); // <-- [CORREÇÃO] PREVINE CONFLITO COM DELIMITADOR DE ARRAY " / "
+        if(!nome) return;
+        
+        const { indexBloco, numeroNota, cnpj } = notaEmAssociacao;
+        if (indexBloco !== null) {
+            const notaObj = notasFiscaisPorBloco[indexBloco].find(n => n.numero === numeroNota);
+            if (notaObj) {
+                notaObj.fornecedor = nome;
+                renderizarNotasBloco(indexBloco);
+                mostrarNotificacao('Fornecedor associado com sucesso.');
+
+                const cnpjLimpo = (cnpj && !cnpj.includes('Manual')) ? cnpj : '';
+                google.script.run.salvarNovoFornecedor(cnpjLimpo, nome);
+            }
+        }
+        document.getElementById('modalAssociarFornecedor').classList.add('hidden');
+        notaEmAssociacao = { indexBloco: null, numeroNota: null, cnpj: null };
+    }
+
+    // --- UTILS FORMATAÇÃO ---
+    function formatarCelular(input) {
+      let v = input.value.replace(/\D/g, '');
+      if (v.length > 11) v = v.substring(0, 11);
+      if (v.length > 6) v = `(${v.substring(0,2)}) ${v.substring(2,7)}-${v.substring(7)}`;
+      else if (v.length > 2) v = `(${v.substring(0,2)}) ${v.substring(2)}`;
+      input.value = v;
+    }
+    function formatarPlaca(input) {
+      let v = input.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      if (v.length > 7) v = v.substring(0, 7);
+      if (v.length > 3) v = v.substring(0, 3) + '-' + v.substring(3);
+      input.value = v;
+    }
+    function formatarData(input) {
+      let v = input.value.replace(/\D/g, '');
+      if (v.length > 8) v = v.substring(0, 8);
+      if (v.length > 4) v = `${v.substring(0,2)}/${v.substring(2,4)}/${v.substring(4)}`;
+      else if (v.length > 2) v = `${v.substring(0,2)}/${v.substring(2)}`;
+      input.value = v;
+    }
+    function validarDataValidade(d) {
+      if (!d || d.length !== 10) return false;
+      const p = d.split('/');
+      if (p.length !== 3) return false;
+      const date = new Date(p[2], p[1]-1, p[0]);
+      const hoje = new Date(); hoje.setHours(0,0,0,0);
+      return date >= hoje;
+    }
+
+    function alterarTipoVeiculo(tipo) {
+        const rowCarreta = document.getElementById('row_carreta');
+        const inputCarreta = document.getElementById('carreta');
+        const inputCarreta2 = document.getElementById('carreta2');
+        const label = document.getElementById('label_placa_principal');
+        const labelCarreta = document.getElementById('label_placa_carreta');
+
+        if(tipo === 'CARRETA') {
+            rowCarreta.classList.remove('hidden'); 
+            inputCarreta.required = true; 
+            inputCarreta2.classList.add('hidden');
+            inputCarreta2.required = false;
+            inputCarreta2.value = ''; 
+            label.textContent = "Placa Cavalo";
+            labelCarreta.textContent = "Placa Carreta *";
+        } else if (tipo === 'BITREM') {
+            rowCarreta.classList.remove('hidden'); 
+            inputCarreta.required = true; 
+            inputCarreta2.classList.remove('hidden');
+            inputCarreta2.required = true;
+            label.textContent = "Placa Cavalo";
+            labelCarreta.textContent = "Placas Carretas (1 e 2) *";
+        } else {
+            rowCarreta.classList.add('hidden'); 
+            inputCarreta.required = false; 
+            inputCarreta.value = ''; 
+            inputCarreta2.required = false;
+            inputCarreta2.value = '';
+            label.textContent = "Placa";
+        }
+    }
+
+    function togglePagerNumero(v) {
+        const row = document.getElementById('row_pager_numero');
+        const inp = document.getElementById('pager_numero');
+        if(v === 'SIM') { row.classList.remove('hidden'); inp.required = true; } 
+        else { row.classList.add('hidden'); inp.required = false; inp.value = ''; }
+    }
+
+    // --- BUSCA MOTORISTA ---
+    function buscarMotoristas(val) {
+        const list = document.getElementById('autocomplete-list');
+        if(val.length < 3) { list.classList.add('hidden'); return; }
+        google.script.run.withSuccessHandler(mot => {
+            motoristasSugeridos = mot;
+            list.innerHTML = '';
+            if(!mot || mot.length === 0) { list.classList.add('hidden'); return; }
+            mot.forEach((m, i) => {
+                const item = document.createElement('div');
+                item.className = 'p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer border-b border-gray-200 dark:border-gray-600';
+                item.innerHTML = `<strong class="dark:text-white">${m.motorista}</strong><br><small>${m.transportadora || ''}</small>`;
+                item.onclick = () => selecionarMotorista(i);
+                list.appendChild(item);
+            });
+            list.classList.remove('hidden');
+        }).getMotoristaData(val);
+    }
+
+    function selecionarMotorista(idx) {
+        const m = motoristasSugeridos[idx];
+        if(!m) return;
+        ['motorista', 'cnh', 'celular', 'modelo', 'transportadora', 'validade'].forEach(k => {
+             const el = document.getElementById(k);
+             if(el) el.value = m[k] || '';
+        });
+        
+        let tipo = m.tipo_veiculo || 'TRUCK';
+        if (m.carreta && m.carreta.includes('/')) tipo = 'BITREM';
+        else if (m.carreta) tipo = 'CARRETA';
+
+        document.getElementById('tipo_veiculo').value = tipo;
+        alterarTipoVeiculo(tipo);
+        document.getElementById('cavalo').value = m.cavalo || '';
+
+        if (tipo === 'BITREM' && m.carreta) {
+             const parts = m.carreta.split(' / ');
+             document.getElementById('carreta').value = parts[0] || '';
+             document.getElementById('carreta2').value = parts[1] || '';
+        } else {
+             document.getElementById('carreta').value = m.carreta || '';
+             document.getElementById('carreta2').value = '';
+        }
+        
+        document.getElementById('ano').value = m.ano || '';
+        document.getElementById('autocomplete-list').classList.add('hidden');
+    }
+
+    // --- CARREGAMENTO DE DADOS E RENDERIZAÇÃO ---
+    function atualizarListaCaminhoes() {
+        google.script.run.withSuccessHandler(dados => {
+            caminhoesAguardando = dados.aguardando || [];
+            caminhoesPresentes = dados.presentes || [];
+            caminhoesSaidasRecentes = dados.saidasRecentes || []; 
+            renderizarCaminhoes();
+            const now = new Date();
+            document.getElementById('last-update-info').textContent = `Atualizado: ${now.toLocaleTimeString()}`;
+        }).withFailureHandler(err => {
+            console.warn("Erro ao buscar dados na atualização em background:", err);
+        }).getTodosCaminhoes();
+    }
+
+    function toggleExpand(id) {
+        const el = document.getElementById(`extra-${id}`);
+        const btn = document.getElementById(`btn-toggle-${id}`);
+        const parent = el.parentElement;
+
+        if (expandedCards.has(id)) {
+            expandedCards.delete(id);
+            el.style.display = 'none';
+            parent.classList.remove('expanded');
+            btn.textContent = 'Ver Mais...';
+        } else {
+            expandedCards.add(id);
+            el.style.display = 'block';
+            parent.classList.add('expanded');
+            btn.textContent = 'Ver Menos';
+        }
+    }
+
+    function renderizarChipsCombinados(nfsStr, fornecedoresStr) {
+        if (!nfsStr) return '<span class="text-gray-500 italic text-sm">Sem Nota</span>';
+        if (nfsStr === 'S/N') {
+            let html = '<div class="mt-1"><span class="badge bg-gray-200 text-gray-700">Sem Nota (Carga)</span></div><div class="flex flex-wrap mt-1">';
+            if(fornecedoresStr) {
+                const forns = fornecedoresStr.split(' / ');
+                forns.forEach(f => {
+                   html += `<span class="chip-combined"><i class="fas fa-building"></i> ${f.trim()}</span>`;
+                });
+            }
+            html += '</div>';
+            return html;
+        }
+
+        const nfs = nfsStr.split(' / ').map(s => s.trim());
+        const forns = (fornecedoresStr || '').split(' / ').map(s => s.trim());
+
+        let html = '<div class="flex flex-wrap mt-1">';
+        nfs.forEach((nf, index) => {
+            let forn = forns[index] || (forns.length === 1 ? forns[0] : '');
+            let fornDisplay = forn ? ` <span class="font-normal opacity-75 text-xs ml-1">(${forn})</span>` : '';
+            html += `<span class="chip-combined"><i class="fas fa-receipt"></i> ${nf}${fornDisplay}</span>`;
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function criarCard(c, tipoLista) {
+        const get = (key) => c[key] || c[key.toLowerCase()] || c[key.replace('_', ' ')] || '';
+        const safeGet = (k) => get(k);
+
+        let pagerEntregueVal = (c.pager_entregue || c['Pager Entregue'] || '').toString().toUpperCase();
+        let pagerNumeroVal = c.pager_numero || c['Pager Numero'] || '';
+        
+        const dataChegada = c.registrar_chegada || c.data_registro || c['Registrar Chegada'] || '';
+        const dataEntrada = c.entrada || c.Entrada || '';
+        const dataSaida = c.saida || c.Saida || ''; 
+        // Coleta de todas as chaves possíveis em que o horário pode estar armazenado na base de dados
+        const dataInspecao = safeGet('inicio_inspecao') || safeGet('horario_inspecao') || safeGet('hora_inspecao') || safeGet('horario_vistoria') || safeGet('data_inspecao') || '';
+
+        const statusInspecao = safeGet('status_inspecao') || safeGet('Status_Inspecao');
+        const isReprovado = statusInspecao && statusInspecao.toUpperCase().includes('REPROVADO');
+        const isInspecionado = statusInspecao && !isReprovado; // Validação visual para itens já inspecionados
+        const reporteEnviado = safeGet('reporte_enviado') === 'Sim';
+
+        const divClass = { 'TPT':'badge-tpt', 'TCC':'badge-tcc', 'TFE':'badge-tfe', 'RESTAURANTE':'badge-restaurante' }[c.divisao] || 'bg-gray-100 text-gray-800';
+        
+        let filaOps = [];
+        try { if (c.fila_operacoes && c.fila_operacoes !== '[]') filaOps = JSON.parse(c.fila_operacoes); } catch(e) {}
+
+        const temMultiOps = filaOps.length > 0;
+        const textoMultiOps = temMultiOps ? `<span class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full ml-2 font-bold">+${filaOps.length} Ops</span>` : '';
+
+        let botoes = '';
+        if (tipoLista === 'aguardando') {
+            botoes = `
+                <button onclick="solicitarEntrada('${c.id}')" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-4 rounded-md flex items-center justify-center"><i class="fas fa-sign-in-alt mr-2"></i> Entrada</button>
+                <button onclick="solicitarDispensa('${c.id}')" class="bg-red-500 hover:bg-red-600 text-white py-2 px-4 rounded-md flex items-center justify-center"><i class="fas fa-ban mr-2"></i> Dispensar</button>
+                <button onclick="iniciarEdicao('${c.id}', 'aguardando')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-md flex items-center justify-center"><i class="fas fa-edit mr-2"></i> Editar</button>
+            `;
+        } else if (tipoLista === 'presentes') {
+            let btnAcaoPrincipal = temMultiOps 
+                ? `<button onclick="solicitarTransicao('${c.id}')" class="bg-purple-600 hover:bg-purple-700 text-white py-2 px-4 rounded-md flex items-center justify-center shadow-md border border-purple-800"><i class="fas fa-exchange-alt mr-2"></i> Transição Próx. Op.</button>`
+                : `<button onclick="solicitarConfirmacaoSaida('${c.id}')" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-4 rounded-md flex items-center justify-center"><i class="fas fa-sign-out-alt mr-2"></i> Saída</button>`;
+            
+            let btnReportarHtml = isReprovado 
+                ? `<a href="${URL_WEBAPP_REPORTAR}" target="_blank" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center shadow-lg animate-pulse" title="Reenviar Notificação de Reprovação"><i class="fas fa-exclamation-triangle mr-2"></i> Reportar</a>` 
+                : reporteEnviado 
+                    ? `<button disabled class="bg-gray-300 text-gray-500 py-2 px-4 rounded-md flex items-center justify-center cursor-not-allowed border border-gray-300" title="Relatório já enviado"><i class="fas fa-check-circle mr-2"></i> Reportado</button>` 
+                    : `<a href="${URL_WEBAPP_REPORTAR}" target="_blank" class="bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 py-2 px-4 rounded-md transition-colors flex items-center justify-center border border-gray-300 dark:border-gray-600" title="Reportar Irregularidade"><i class="fas fa-exclamation-circle mr-2"></i> Reportar</a>`;
+
+            botoes = `
+                ${btnReportarHtml}
+                ${btnAcaoPrincipal}
+                <button onclick="solicitarVoltaAguardando('${c.id}')" class="bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-4 rounded-md flex items-center justify-center shadow-md"><i class="fas fa-undo mr-2"></i> Voltar p/ Aguardando</button>
+                <button onclick="iniciarEdicao('${c.id}', 'presentes')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-md flex items-center justify-center"><i class="fas fa-edit mr-2"></i> Editar</button>
+            `;
+        } else if (tipoLista === 'saidasRecentes') {
+            botoes = `
+                <button onclick="solicitarDesfazerSaida('${c.id}', this)" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-md flex items-center justify-center shadow-md transition-all">
+                    <i class="fas fa-undo mr-2"></i> Desfazer Saída
+                </button>
+            `;
+        }
+
+        let htmlProximas = temMultiOps 
+            ? `<div class="mt-3 bg-purple-50 dark:bg-purple-900/20 p-2 rounded border border-purple-200 dark:border-purple-800">
+                <h5 class="font-bold text-purple-800 dark:text-purple-300 text-sm mb-1">Próximas Operações:</h5>
+                <ul class="text-sm space-y-1">${filaOps.map((op, i) => `<li><span class="font-bold">${i+1}.</span> ${op.operacao} - ${op.divisao} - ${op.setor}</li>`).join('')}</ul>
+               </div>` 
+            : '';
+
+        let borderClass = 'border-gray-200 dark:border-gray-700';
+        if (isReprovado) borderClass = 'card-reprovado';
+        else if (c.ordem_coleta === 'NÃO' && c.operacao !== 'DESCARGA') borderClass = 'border-red-500 bg-red-50 dark:bg-red-900/10';
+        
+        if (tipoLista === 'saidasRecentes') borderClass = 'border-indigo-300 dark:border-indigo-700 opacity-80 hover:opacity-100';
+
+        const isExpanded = expandedCards.has(c.id);
+        const displayStyle = isExpanded ? 'display: block;' : 'display: none;';
+        const expandClass = isExpanded ? 'expanded' : '';
+        const btnText = isExpanded ? 'Ver Menos' : 'Ver Mais...';
+
+        return `
+            <div class="p-4 rounded-lg transition-shadow duration-200 hover:shadow-lg border-2 ${borderClass} ${pagerEntregueVal === 'SIM' ? 'glow-warning' : ''}">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="text-sm text-gray-600 dark:text-gray-400 space-y-1 w-full ${expandClass}">
+                        <div class="flex items-center mb-2">
+                            <h3 class="font-semibold text-base text-gray-800 dark:text-gray-100 mr-2">${safeGet('motorista')}</h3>
+                            <span class="badge ${divClass}">${safeGet('divisao')}</span>
+                            ${textoMultiOps}
+                        </div>
+                        
+                        ${isReprovado ? `<p class="text-sm font-bold text-red-700 bg-red-100 p-1 rounded text-center mb-2"><i class="fas fa-ban mr-1"></i> VEÍCULO REPROVADO NA INSPEÇÃO ${dataInspecao ? `<span class="font-normal text-xs ml-1">(${dataInspecao})</span>` : ''}</p>` : ''}
+                        ${isInspecionado ? `<p class="text-sm font-bold text-green-700 bg-green-100 p-1 rounded text-center mb-2"><i class="fas fa-check-circle mr-1"></i> VEÍCULO INSPECIONADO ${dataInspecao ? `<span class="font-normal text-xs ml-1">(${dataInspecao})</span>` : ''}</p>` : ''}
+                        
+                        <p><strong>Placa:</strong> ${safeGet('cavalo')} ${c.carreta ? '/ ' + c.carreta : ''}</p>
+                        <p><strong>Operação:</strong> ${safeGet('operacao')} - ${safeGet('setor')}</p>
+                        <p><strong>Transportadora:</strong> ${safeGet('transportadora')}</p>
+                        
+                        <div id="extra-${c.id}" class="expandable-content" style="${displayStyle}">
+                            ${safeGet('responsavel') ? `<p><strong>Liberado por:</strong> ${safeGet('responsavel')}</p>` : ''}
+                            <div class="mt-2 mb-2">${renderizarChipsCombinados(safeGet('nota_fiscal'), safeGet('fornecedor'))}</div>
+                            <p><strong>Tipo:</strong> ${safeGet('tipo_veiculo')}</p>
+                            <p><strong>Modelo:</strong> ${safeGet('modelo')} / ${safeGet('ano')}</p>
+                            <p><strong>Celular:</strong> ${safeGet('celular')}</p>
+                            ${c.observacoes ? `<p class="mt-2 bg-yellow-50 dark:bg-gray-700 p-1 rounded"><strong>Obs:</strong> ${c.observacoes}</p>` : ''}
+                            ${pagerEntregueVal === 'SIM' ? `<p class="text-yellow-600 font-bold mt-1"><i class="fas fa-satellite-dish"></i> Pager: ${pagerNumeroVal}</p>` : ''}
+                            ${htmlProximas}
+                            ${tipoLista==='aguardando' ? `<p class="text-xs mt-2 text-yellow-600">Chegada: ${dataChegada}</p>` : 
+                             (tipoLista==='saidasRecentes' ? `<p class="text-xs mt-2 text-indigo-600 font-bold">Saída Registrada: ${dataSaida}</p>` : `<p class="text-xs mt-2">Entrada: ${dataEntrada}</p>${dataInspecao ? `<p class="text-xs mt-1 text-blue-600 font-bold"><i class="fas fa-clipboard-check mr-1"></i> Vistoria: ${dataInspecao}</p>` : ''}`)}
+                        </div>
+                        <span id="btn-toggle-${c.id}" class="toggle-btn" onclick="toggleExpand('${c.id}')">${btnText}</span>
+                    </div>
+                    <div class="flex flex-col gap-2 min-w-max ml-2">${botoes}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderizarCaminhoes() {
+        const termoA = document.getElementById('pesquisaAguardando').value.toUpperCase();
+        const listaA = (caminhoesAguardando || []).filter(c => {
+            if(!termoA) return true;
+            return Object.values(c).join(' ').toUpperCase().includes(termoA);
+        });
+        document.getElementById('containerAguardando').innerHTML = listaA.map(c => criarCard(c, 'aguardando')).join('') || '<p class="text-center text-gray-500">Nenhum veículo aguardando.</p>';
+        document.getElementById('contadorAguardando').textContent = listaA.length;
+        document.getElementById('contadorBtnAguardando').textContent = listaA.length;
+
+        const termoP = document.getElementById('pesquisaPresentes').value.toUpperCase();
+        const listaP = (caminhoesPresentes || []).filter(c => {
+             if(!termoP) return true;
+             return Object.values(c).join(' ').toUpperCase().includes(termoP);
+        });
+        document.getElementById('containerPresentes').innerHTML = listaP.map(c => criarCard(c, 'presentes')).join('') || '<p class="text-center text-gray-500">Nenhum veículo na empresa.</p>';
+        document.getElementById('contadorPresentes').textContent = listaP.length;
+        document.getElementById('contadorBtnPresentes').textContent = listaP.length;
+
+        const termoSR = document.getElementById('pesquisaSaidasRecentes').value.toUpperCase();
+        const listaSR = (caminhoesSaidasRecentes || []).filter(c => {
+             if(!termoSR) return true;
+             return Object.values(c).join(' ').toUpperCase().includes(termoSR);
+        });
+        document.getElementById('containerSaidasRecentes').innerHTML = listaSR.map(c => criarCard(c, 'saidasRecentes')).join('') || '<p class="text-center text-gray-500 mt-4"><i class="fas fa-check-circle text-green-500 text-3xl mb-2 block"></i>Nenhuma saída registrada nos últimos 10 minutos.</p>';
+        document.getElementById('contadorSaidasRecentes').textContent = listaSR.length;
+        document.getElementById('contadorBtnSaidasRecentes').textContent = listaSR.length;
+    }
+
+    function solicitarDesfazerSaida(id, btn) {
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Restaurando...';
+
+        google.script.run.withSuccessHandler(() => {
+            atualizarListaCaminhoes();
+            mostrarNotificacao('Saída desfeita! Veículo retornou para Dentro da Empresa.');
+        }).withFailureHandler(err => {
+            mostrarNotificacao('Erro ao desfazer saída: ' + err.message, true);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).desfazerSaida(id);
+    }
+
+    // --- AÇÕES DO FORMULÁRIO ---
+    function lidarComEnvio(e) {
+        e.preventDefault();
+        if(isSubmitting) return;
+
+        if(!validarDataValidade(document.getElementById('validade').value)) {
+            mostrarNotificacao('Validade CNH inválida', true); return;
+        }
+
+        const form = document.getElementById('formCaminhao');
+        const formData = new FormData(form);
+        const dadosBase = Object.fromEntries(formData.entries());
+
+        const tipoV = document.getElementById('tipo_veiculo').value;
+        if (tipoV === 'BITREM') {
+            const c1 = document.getElementById('carreta').value.trim().toUpperCase();
+            const c2 = document.getElementById('carreta2').value.trim().toUpperCase();
+            if (c1 && c2) dadosBase.carreta = `${c1} / ${c2}`;
+            else { mostrarNotificacao('Informe as duas placas da carreta (Bitrem).', true); return; }
+        }
+
+        const blocos = document.querySelectorAll('.operation-block');
+        if(blocos.length === 0) { mostrarNotificacao('Adicione pelo menos uma operação.', true); return; }
+
+        const operacoes = [];
+        let erro = false;
+
+        blocos.forEach(bloco => {
+            const idx = bloco.dataset.index;
+            const op = document.getElementById(`operacao_${idx}`).value;
+            const ord = document.getElementById(`ordem_coleta_${idx}`).value;
+            const setor = document.getElementById(`setor_${idx}`).value;
+            const div = document.getElementById(`divisao_${idx}`).value;
+            const nfFinal = document.getElementById(`nota_fiscal_final_${idx}`).value;
+            const forn = document.getElementById(`fornecedor_${idx}`).value;
+
+            if(!op || !setor || !div || (!nfFinal && !document.getElementById(`sem_nota_${idx}`).checked)) {
+                erro = true;
+            }
+            
+            const fornUpper = forn ? forn.toUpperCase() : '';
+            if (op === 'CARGA' && !forn) {
+                mostrarNotificacao('Adicione pelo menos um fornecedor para a carga.', true);
+                erro = true;
+            } else if (op !== 'CARGA' && (!forn || fornUpper.includes('DESCONHECIDO') || fornUpper.includes('BUSCANDO...') || fornUpper.includes('NÃO ENCONTRADO'))) {
+                mostrarNotificacao(`Fornecedor pendente na Operação ${parseInt(idx) + 1}. Associe todas as notas perfeitamente.`, true);
+                erro = true;
+            }
+
+            operacoes.push({
+                operacao: op,
+                ordem_coleta: ord,
+                setor: setor,
+                divisao: div,
+                nota_fiscal: nfFinal,
+                fornecedor: forn
+            });
+        });
+
+        if(erro) { 
+            if(!document.querySelector('.alert')) {
+                mostrarNotificacao('Preencha todos os campos obrigatórios das operações.', true); 
+            }
+            return; 
+        }
+
+        let obsLimpa = (dadosBase.observacoes || '').replace(/\[PRÓXIMAS:.*?\]/g, '').trim();
+        if (operacoes.length > 1) {
+            const obsExtras = operacoes.slice(1).map((op, i) => `(OP ${i+2}: ${op.operacao} ${op.divisao})`).join(' ');
+            obsLimpa = `${obsLimpa} [PRÓXIMAS: ${obsExtras}]`;
+        }
+        dadosBase.observacoes = obsLimpa;
+
+        isSubmitting = true;
+        document.getElementById('btnRegistrar').disabled = true;
+        document.getElementById('btnText').textContent = 'Processando...';
+
+        const dadosCompletos = { ...dadosBase, operacoes: operacoes };
+        const id = document.getElementById('edit_id').value;
+
+        if(id) {
+            google.script.run
+            .withSuccessHandler(() => finalizarEnvio('Atualizado com sucesso!'))
+            .withFailureHandler((err) => {
+                mostrarNotificacao('Erro ao editar: ' + err.message, true);
+                isSubmitting = false;
+                document.getElementById('btnRegistrar').disabled = false;
+                document.getElementById('btnText').textContent = 'Salvar Alterações';
+            })
+            .editarCaminhao(id, document.getElementById('edit_status').value, dadosCompletos);
+        } else {
+            dadosCompletos.id = uuid.v4();
+            google.script.run
+            .withSuccessHandler(() => finalizarEnvio('Registrado com sucesso!'))
+            .withFailureHandler((err) => {
+                mostrarNotificacao('Erro ao salvar: ' + err.message, true);
+                isSubmitting = false;
+                document.getElementById('btnRegistrar').disabled = false;
+                document.getElementById('btnText').textContent = 'Registrar Caminhão';
+            })
+            .salvarCaminhao(dadosCompletos);
+        }
+    }
+
+    function finalizarEnvio(msg) {
+        atualizarListaCaminhoes();
+        limparFormulario();
+        mostrarNotificacao(msg);
+        isSubmitting = false;
+        document.getElementById('btnRegistrar').disabled = false;
+        document.getElementById('btnText').textContent = 'Registrar Caminhão';
+    }
+
+    function limparFormulario() {
+        document.getElementById('formCaminhao').reset();
+        document.getElementById('operacoes-container').innerHTML = '';
+        notasFiscaisPorBloco = {};
+        fornecedoresCargaPorBloco = {};
+        contadorOperacoes = 0;
+        adicionarOperacao(); 
+        
+        document.getElementById('edit_id').value = '';
+        document.getElementById('edit_status').value = '';
+        document.getElementById('tituloFormulario').textContent = "Registrar Novo Caminhão";
+        document.getElementById('btnText').textContent = "Registrar Caminhão";
+        document.getElementById('btnCancelarEdicao').classList.add('hidden');
+        document.getElementById('btnRegistrar').className = "w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center";
+        
+        alterarTipoVeiculo('TRUCK');
+        togglePagerNumero('NÃO');
+    }
+
+    function iniciarEdicao(id, status) {
+        const lista = status === 'aguardando' ? caminhoesAguardando : caminhoesPresentes;
+        const c = lista.find(x => x.id === id);
+        if(!c) return;
+
+        document.getElementById('edit_id').value = id;
+        document.getElementById('edit_status').value = status;
+        
+        ['motorista', 'cnh', 'validade', 'celular', 'cavalo', 'modelo', 'ano', 'transportadora', 'observacoes', 'pager_entregue', 'pager_numero'].forEach(k => {
+             const el = document.getElementById(k);
+             if(el) el.value = c[k] || '';
+        });
+
+        let tipo = c.tipo_veiculo || 'TRUCK';
+        if (c.carreta && c.carreta.includes('/')) tipo = 'BITREM';
+        else if (c.carreta && tipo === 'TRUCK') tipo = 'CARRETA'; 
+
+        document.getElementById('tipo_veiculo').value = tipo;
+        alterarTipoVeiculo(tipo);
+        
+        if (tipo === 'BITREM' && c.carreta) {
+             const parts = c.carreta.split(' / ');
+             document.getElementById('carreta').value = parts[0] || '';
+             document.getElementById('carreta2').value = parts[1] || '';
+        } else {
+             document.getElementById('carreta').value = c.carreta || '';
+             document.getElementById('carreta2').value = '';
+        }
+
+        togglePagerNumero(c.pager_entregue || 'NÃO');
+
+        document.getElementById('operacoes-container').innerHTML = '';
+        contadorOperacoes = 0;
+        notasFiscaisPorBloco = {};
+        fornecedoresCargaPorBloco = {};
+
+        adicionarOperacao({
+            operacao: c.operacao,
+            ordem_coleta: c.ordem_coleta,
+            setor: c.setor,
+            divisao: c.divisao,
+            nota_fiscal: c.nota_fiscal,
+            fornecedor: c.fornecedor
+        });
+
+        if(c.fila_operacoes && c.fila_operacoes !== '[]') {
+            try { JSON.parse(c.fila_operacoes).forEach(op => adicionarOperacao(op)); } catch(e) {}
+        }
+
+        document.getElementById('tituloFormulario').textContent = "Editando Caminhão";
+        document.getElementById('btnText').textContent = "Salvar Alterações";
+        document.getElementById('btnCancelarEdicao').classList.remove('hidden');
+        document.getElementById('btnRegistrar').className = "w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-md transition-colors flex items-center justify-center";
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    function cancelarEdicao() { limparFormulario(); }
+
+    // --- TRANSIÇÃO E SAÍDA ---
+    function solicitarConfirmacaoSaida(id) {
+        caminhaoParaSaida = id;
+        modoTransicao = false;
+        document.getElementById('tituloModalSaida').innerHTML = '<i class="fas fa-sign-out-alt text-yellow-600 mr-2"></i> Confirmar Saída';
+        document.getElementById('modalConfirmarSaidaTexto').textContent = "Deseja registrar a saída definitiva?";
+        document.getElementById('divResponsavelTransicao').classList.add('hidden');
+        document.getElementById('modalConfirmarSaida').classList.remove('hidden');
+    }
+
+    function solicitarTransicao(id) {
+        caminhaoParaSaida = id;
+        modoTransicao = true;
+        document.getElementById('tituloModalSaida').innerHTML = '<i class="fas fa-exchange-alt text-purple-600 mr-2"></i> Transição de Operação';
+        document.getElementById('modalConfirmarSaidaTexto').innerHTML = "Finalizar operação atual e iniciar a próxima da fila?<br><small class='text-gray-500'>A operação atual será salva no histórico.</small>";
+        document.getElementById('divResponsavelTransicao').classList.remove('hidden');
+        document.getElementById('modalConfirmarSaida').classList.remove('hidden');
+    }
+
+    function confirmarSaidaOuTransicao() {
+        const id = caminhaoParaSaida;
+        const btn = document.getElementById('btnConfirmarSaida');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Processando...';
+
+        if(modoTransicao) {
+            const resp = document.getElementById('respTransicao').value;
+            google.script.run.withSuccessHandler(() => {
+                atualizarListaCaminhoes();
+                fecharModalConfirmacaoSaida();
+                mostrarNotificacao('Transição realizada!');
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }).withFailureHandler(err => {
+                mostrarNotificacao('Erro: ' + err.message, true);
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }).realizarTransicao(id, resp);
+        } else {
+            google.script.run.withSuccessHandler(() => {
+                atualizarListaCaminhoes();
+                fecharModalConfirmacaoSaida();
+                mostrarNotificacao('Saída registrada!');
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }).withFailureHandler(err => {
+                mostrarNotificacao('Erro: ' + err.message, true);
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }).registrarSaida(id);
+        }
+    }
+
+    function fecharModalConfirmacaoSaida() {
+        document.getElementById('modalConfirmarSaida').classList.add('hidden');
+        caminhaoParaSaida = null;
+    }
+
+    // --- ENTRADA E DISPENSA ---
+    function solicitarEntrada(id) {
+        caminhaoParaEntrada = id;
+        document.getElementById('inputResponsavel').value = '';
+        
+        const caminhao = caminhoesAguardando.find(c => c.id === id);
+        const divSelect = document.getElementById('divSelecaoOperacao');
+        const select = document.getElementById('selectOperacaoInicial');
+        
+        divSelect.classList.add('hidden');
+        select.innerHTML = '';
+        
+        if (caminhao) {
+            let ops = [];
+            ops.push({ operacao: caminhao.operacao, setor: caminhao.setor, divisao: caminhao.divisao });
+            if (caminhao.fila_operacoes && caminhao.fila_operacoes !== '[]') {
+                try { ops = ops.concat(JSON.parse(caminhao.fila_operacoes)); } catch(e) {}
+            }
+            if (ops.length > 1) {
+                divSelect.classList.remove('hidden');
+                ops.forEach((op, idx) => {
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.text = `${idx + 1}ª - ${op.operacao} (${op.divisao} - ${op.setor})`;
+                    select.appendChild(option);
+                });
+            }
+        }
+        document.getElementById('modalResponsavel').classList.remove('hidden');
+    }
+
+    function processarEntrada() {
+        const resp = document.getElementById('inputResponsavel').value;
+        if(!resp) { mostrarNotificacao('Informe o responsável', true); return; }
+        
+        const btn = document.getElementById('btnConfirmarResponsavel');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Processando...';
+
+        const select = document.getElementById('selectOperacaoInicial');
+        const opIndex = (!select.parentElement.classList.contains('hidden')) ? parseInt(select.value) : 0;
+
+        google.script.run.withSuccessHandler(() => {
+            atualizarListaCaminhoes();
+            document.getElementById('modalResponsavel').classList.add('hidden');
+            mostrarNotificacao('Entrada registrada!');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).withFailureHandler(err => {
+            mostrarNotificacao('Erro: ' + err.message, true);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).registrarEntrada(caminhaoParaEntrada, resp, opIndex);
+    }
+    
+    function fecharModalResponsavel() { document.getElementById('modalResponsavel').classList.add('hidden'); }
+
+    function solicitarDispensa(id) {
+        caminhaoParaDispensa = id;
+        document.getElementById('inputDispensaResponsavel').value = '';
+        document.getElementById('inputDispensaMotivo').value = '';
+        document.getElementById('modalConfirmarDispensa').classList.remove('hidden');
+    }
+    function confirmarDispensa() {
+        const r = document.getElementById('inputDispensaResponsavel').value;
+        const m = document.getElementById('inputDispensaMotivo').value;
+        if(!r || !m) { mostrarNotificacao('Preencha todos os campos', true); return; }
+
+        const btn = document.getElementById('btnConfirmarDispensa');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Processando...';
+
+        google.script.run.withSuccessHandler(() => {
+            atualizarListaCaminhoes();
+            document.getElementById('modalConfirmarDispensa').classList.add('hidden');
+            mostrarNotificacao('Dispensa registrada!');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).withFailureHandler(err => {
+            mostrarNotificacao('Erro: ' + err.message, true);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).registrarDispensa(caminhaoParaDispensa, r, m);
+    }
+    function fecharModalConfirmacaoDispensa() { document.getElementById('modalConfirmarDispensa').classList.add('hidden'); }
+
+    // --- VOLTAR PARA AGUARDANDO ---
+    function solicitarVoltaAguardando(id) {
+        caminhaoParaVoltar = id;
+        document.getElementById('modalVoltarAguardando').classList.remove('hidden');
+    }
+
+    function fecharModalVoltarAguardando() {
+        document.getElementById('modalVoltarAguardando').classList.add('hidden');
+        caminhaoParaVoltar = null;
+    }
+
+    function confirmarVoltarAguardando() {
+        const id = caminhaoParaVoltar;
+        const btn = document.getElementById('btnConfirmarVoltar');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Processando...';
+
+        google.script.run.withSuccessHandler(() => {
+            atualizarListaCaminhoes();
+            fecharModalVoltarAguardando();
+            mostrarNotificacao('Caminhão retornou para Aguardando!');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).withFailureHandler(err => {
+            mostrarNotificacao('Erro: ' + err.message, true);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).retornarParaAguardando(id);
+    }
+
+    // --- FEEDBACK / SUGESTÃO ---
+    function abrirModalFeedback() {
+        document.getElementById('formFeedback').reset();
+        document.getElementById('modalFeedback').classList.remove('hidden');
+    }
+
+    function fecharModalFeedback() {
+        document.getElementById('modalFeedback').classList.add('hidden');
+    }
+
+    function enviarFeedback(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnEnviarFeedback');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner mr-2"></span> Enviando...';
+
+        const dados = {
+            tipo: document.getElementById('feedbackTipo').value,
+            mensagem: document.getElementById('feedbackMensagem').value
+        };
+
+        google.script.run.withSuccessHandler(() => {
+            mostrarNotificacao('Sua mensagem foi enviada ao administrador com sucesso!');
+            fecharModalFeedback();
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).withFailureHandler(err => {
+            mostrarNotificacao('Erro ao enviar mensagem: ' + err.message, true);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }).enviarEmailFeedback(dados);
+    }
+
+    // --- HELPERS GERAIS ---
+    function mostrarNotificacao(msg, isErro = false) {
+        const el = document.createElement('div');
+        el.className = `alert px-6 py-3 rounded-md text-white shadow-lg transition-transform transform translate-x-full ${isErro?'bg-red-500':'bg-green-500'}`;
+        el.innerHTML = `<span>${msg}</span>`;
+        document.body.appendChild(el);
+        setTimeout(() => el.classList.remove('translate-x-full'), 10);
+        setTimeout(() => el.remove(), 4000);
+    }
+
+    function definirAbaAtiva(aba) {
+        abaAtiva = aba;
+        document.getElementById('listaAguardando').style.display = aba==='aguardando'?'block':'none';
+        document.getElementById('listaPresentes').style.display = aba==='presentes'?'block':'none';
+        document.getElementById('listaSaidasRecentes').style.display = aba==='saidasRecentes'?'block':'none';
+        
+        const activeClass = 'flex-1 py-2 px-4 rounded-md bg-yellow-600 text-white flex justify-center items-center gap-2 transition-colors';
+        const activeClassIndigo = 'flex-1 py-2 px-4 rounded-md bg-indigo-600 text-white flex justify-center items-center gap-2 transition-colors';
+        const inactiveClass = 'flex-1 py-2 px-4 rounded-md bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300 flex justify-center items-center gap-2 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors';
+        
+        document.getElementById('abaAguardando').className = aba==='aguardando' ? activeClass : inactiveClass;
+        document.getElementById('abaPresentes').className = aba==='presentes' ? activeClass : inactiveClass;
+        document.getElementById('abaSaidasRecentes').className = aba==='saidasRecentes' ? activeClassIndigo : inactiveClass;
+    }
+
+    window.onload = function() {
+        adicionarOperacao(); 
+        atualizarListaCaminhoes();
+        
+        setInterval(atualizarListaCaminhoes, 15000); 
+        
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const darkIcon = document.getElementById('theme-toggle-dark-icon');
+        const lightIcon = document.getElementById('theme-toggle-light-icon');
+
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+            lightIcon.classList.remove('hidden'); 
+            darkIcon.classList.add('hidden');    
+        } else {
+            document.documentElement.classList.remove('dark');
+            lightIcon.classList.add('hidden');    
+            darkIcon.classList.remove('hidden');  
+        }
+
+        themeToggleBtn.addEventListener('click', function() {
+            darkIcon.classList.toggle('hidden');
+            lightIcon.classList.toggle('hidden');
+
+            if (localStorage.getItem('color-theme')) {
+                if (localStorage.getItem('color-theme') === 'light') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                }
+            } else {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+            }
+        });
+    }
+  </script>
+</body>
+</html>
